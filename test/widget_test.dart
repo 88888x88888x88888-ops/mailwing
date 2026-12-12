@@ -13,6 +13,7 @@ import 'package:mailwing/theme/app_theme.dart';
 import 'package:mailwing/widgets/add_account_dialog.dart';
 import 'package:mailwing/widgets/compose_dialog.dart';
 import 'package:mailwing/widgets/glass_widgets.dart';
+import 'package:mailwing/widgets/mobile_mail_views.dart';
 import 'package:mailwing/widgets/reading_pane.dart';
 
 MailAccount _makeAcc(String id, {required bool isDemo}) => MailAccount(
@@ -2260,6 +2261,280 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Shared Subject'), findsWidgets);
         expect(find.text('WP Only Subject'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Unified Inbox mobile swipe preserves exact feed order across accounts, unreadFirst, and unread quick filter',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        ReadingPane.skipBootCooldownForTests = true;
+        addTearDown(() => ReadingPane.skipBootCooldownForTests = false);
+
+        final now = DateTime.now().millisecondsSinceEpoch;
+        final acc1 = _makeAcc('uni_1', isDemo: true);
+        final acc2 = _makeAcc('uni_2', isDemo: true).copyWith(
+          name: 'Yandex',
+          email: 'uni2@yandex.ru',
+          providerId: 'yandex',
+          colorHex: '#F59E0B',
+        );
+
+        final notifier = MailStoreNotifier(
+          autoLoad: false,
+          initialState: MailStoreState(
+            initialized: true,
+            accounts: [acc1, acc2],
+            settings: const AppSettings(
+              lang: 'ru',
+              mailSortMode: MailSortMode.unreadFirst,
+              aiConfig: AiConfig(enabled: false),
+            ),
+            messages: [
+              // 1st in unreadFirst feed (unread, newer) — acc1
+              MailMessage(
+                id: 'u_m1',
+                accountId: acc1.id,
+                threadId: 'tu1',
+                fromName: 'Отправитель 1',
+                fromEmail: 's1@example.com',
+                subject: 'Единый поток 1',
+                bodyText: 'Содержимое первого письма',
+                snippet: 'Сниппет 1',
+                receivedAtMs: now - 1000,
+                isRead: false,
+              ),
+              // 2nd in unreadFirst feed (unread, older) — acc2
+              MailMessage(
+                id: 'u_m2',
+                accountId: acc2.id,
+                threadId: 'tu2',
+                fromName: 'Отправитель 2',
+                fromEmail: 's2@yandex.ru',
+                subject: 'Единый поток 2',
+                bodyText: 'Содержимое второго письма',
+                snippet: 'Сниппет 2',
+                receivedAtMs: now - 3000,
+                isRead: false,
+              ),
+              // 3rd in unreadFirst feed (already read, timestamp BETWEEN m1 & m2!) — acc1
+              MailMessage(
+                id: 'u_m3',
+                accountId: acc1.id,
+                threadId: 'tu3',
+                fromName: 'Отправитель 3',
+                fromEmail: 's3@example.com',
+                subject: 'Единый поток 3',
+                bodyText: 'Содержимое третьего письма',
+                snippet: 'Сниппет 3',
+                receivedAtMs: now - 2000,
+                isRead: true,
+              ),
+            ],
+          ),
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [mailStoreProvider.overrideWith((_) => notifier)],
+            child: MaterialApp(
+              theme: buildMailWingTheme(),
+              home: const MailShellScreen(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Tap 1st email in Unified Inbox feed
+        await tester.tap(find.text('Единый поток 1'));
+        await tester.pumpAndSettle();
+        expect(find.text('1 из 3'), findsOneWidget);
+
+        // Swipe LEFT -> goes strictly to 2nd in feed (u_m2 from acc2), NOT u_m3!
+        await tester.fling(
+          find.byType(ReadingPane),
+          const Offset(-160, 0),
+          900,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('2 из 3'), findsOneWidget);
+        expect(find.text('Единый поток 2'), findsOneWidget);
+
+        // Swipe LEFT again -> goes to 3rd in feed (u_m3)
+        await tester.fling(
+          find.byType(ReadingPane),
+          const Offset(-160, 0),
+          900,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('3 из 3'), findsOneWidget);
+        expect(find.text('Единый поток 3'), findsOneWidget);
+
+        // Swipe RIGHT -> returns cleanly to 2nd (even though m1 & m2 are now read!)
+        await tester.fling(
+          find.byType(ReadingPane),
+          const Offset(160, 0),
+          900,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('2 из 3'), findsOneWidget);
+        expect(find.text('Единый поток 2'), findsOneWidget);
+
+        // Swipe RIGHT -> returns cleanly to 1st
+        await tester.fling(
+          find.byType(ReadingPane),
+          const Offset(160, 0),
+          900,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('1 из 3'), findsOneWidget);
+        expect(find.text('Единый поток 1'), findsOneWidget);
+
+        // Go back, switch to newestFirst + Unread filter, verify swipe across unread feed
+        await tester.tap(find.text('Назад'));
+        await tester.pumpAndSettle();
+        await notifier.markRead('u_m1', false);
+        await notifier.markRead('u_m2', false);
+        await notifier.updateSettings(
+          notifier.state.settings.copyWith(mailSortMode: MailSortMode.newestFirst),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Непрочитанные').first);
+        await tester.pumpAndSettle();
+        expect(find.text('Единый поток 1'), findsOneWidget);
+        expect(find.text('Единый поток 2'), findsOneWidget);
+        expect(find.text('Единый поток 3'), findsNothing);
+
+        await tester.tap(find.text('Единый поток 1'));
+        await tester.pumpAndSettle();
+        expect(find.text('1 из 2'), findsOneWidget);
+
+        await tester.fling(
+          find.byType(ReadingPane),
+          const Offset(-160, 0),
+          900,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('2 из 2'), findsOneWidget);
+        expect(find.text('Единый поток 2'), findsOneWidget);
+
+        await tester.fling(
+          find.byType(ReadingPane),
+          const Offset(160, 0),
+          900,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('1 из 2'), findsOneWidget);
+        expect(find.text('Единый поток 1'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'MobileEmailCard places account badge under avatar and inline labels/attachments without bottom row',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final now = DateTime.now().millisecondsSinceEpoch;
+        final msg = MailMessage(
+          id: 'compact_m1',
+          accountId: 'acc_1',
+          threadId: 'tc1',
+          fromName: 'Очень длинный отправитель сервиса доставки',
+          fromEmail: 'sender@example.com',
+          subject: 'Уведомление: запись к врачу и расписание визита на неделю',
+          bodyText: 'Текст письма',
+          snippet:
+              'Первая строка сниппета и достаточно длинный второй фрагмент текста письма',
+          receivedAtMs: now - 1000,
+          isRead: false,
+          attachments: const [
+            MailAttachment(
+              id: 'att1',
+              filename: 'document_report_final_v2.pdf',
+              mimeType: 'application/pdf',
+              sizeBytes: 24576,
+            ),
+            MailAttachment(
+              id: 'att2',
+              filename: 'photo.jpg',
+              mimeType: 'image/jpeg',
+              sizeBytes: 12000,
+            ),
+          ],
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildMailWingTheme(),
+            home: Scaffold(
+              body: Center(
+                child: SizedBox(
+                  width: 336,
+                  child: MobileEmailCard(
+                  message: msg,
+                  initials: 'ОД',
+                  avatarGradient: const [Color(0xFF38BDF8), Color(0xFF0284C7)],
+                  timeLabel: 'Вчера',
+                  isSelected: false,
+                  selectionModeActive: false,
+                  isRu: true,
+                  labelText: 'Рассылки',
+                  labelColor: const Color(0xFFA78BFA),
+                  serverLabelNames: const ['Очень длинный серверный ярлык'],
+                  accountColor: const Color(0xFF22C55E),
+                  accountInitials: 'DS',
+                  accountTooltip: 'DiM SoTiS',
+                  onTapCard: () {},
+                  onToggleSelect: () {},
+                  onToggleStar: () {},
+                  onSwipeArchive: () {},
+                  onSwipeDelete: () {},
+                ),
+              ),
+            ),
+          ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final cardRect = tester.getRect(find.byType(MobileEmailCard));
+        final badgeFinder = find.byKey(const Key('email_account_badge_compact_m1'));
+        final attFinder = find.byKey(const Key('email_attachment_badge_compact_m1'));
+        final avatarTextRect = tester.getRect(find.text('ОД'));
+        final badgeRect = tester.getRect(badgeFinder);
+        final attRect = tester.getRect(attFinder);
+        final catRect = tester.getRect(find.text('Рассылки'));
+        final snippetRect = tester.getRect(
+          find.text(
+            'Первая строка сниппета и достаточно длинный второй фрагмент текста письма',
+          ),
+        );
+
+        // Account badge sits directly beneath the avatar on the left column
+        expect(badgeRect.top, greaterThan(avatarTextRect.bottom));
+        expect(badgeRect.right, lessThan(snippetRect.left));
+
+        // Category pill shares the snippet row inline (not below snippet)
+        expect(catRect.top, lessThanOrEqualTo(snippetRect.bottom));
+        // Attachment badge shares the subject row (above snippet)
+        expect(attRect.bottom, lessThanOrEqualTo(snippetRect.top + 4));
+
+        // Compact total height (3 rows + tight padding, no 4th badge row)
+        expect(cardRect.height, lessThanOrEqualTo(96.0));
         expect(tester.takeException(), isNull);
       },
     );

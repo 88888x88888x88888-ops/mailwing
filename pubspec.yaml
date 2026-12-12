@@ -1,7 +1,7 @@
 name: mailwing
 description: "MailWing — Cross-platform Frosted Glass email client (Windows + Android) with Unified Inbox, real IMAP/SMTP, OAuth2, and built-in AI Assistant."
 publish_to: 'none'
-version: 2.2.22+35
+version: 2.2.23+36
 
 environment:
   sdk: ^3.11.0

@@ -625,13 +625,16 @@ class MobileEmailCard extends StatelessWidget {
     final unread = !message.isRead;
     final hasFiles = message.attachments.isNotEmpty;
 
+    final hasInlineLabels = serverLabelNames.isNotEmpty ||
+        (labelText != null && labelColor != null);
+
     final cardContent = InkWell(
       onTap: onTapCard,
       onLongPress: onToggleSelect,
       borderRadius: BorderRadius.circular(12),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 140),
-        padding: const EdgeInsets.all(11),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
           color: isSelected
               ? pal.accent.withValues(alpha: pal.isDark ? 0.14 : 0.08)
@@ -645,71 +648,113 @@ class MobileEmailCard extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Tappable avatar for multi-select
+            // Left column: tappable avatar + compact account badge directly beneath
             GestureDetector(
               onTap: onToggleSelect,
               behavior: HitTestBehavior.opaque,
               child: Padding(
-                padding: const EdgeInsets.only(top: 2, right: 10),
-                child: Stack(
-                  clipBehavior: Clip.none,
+                padding: const EdgeInsets.only(top: 1, right: 9),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 150),
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: isSelected ? pal.accent : null,
-                        gradient: isSelected
-                            ? null
-                            : LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: avatarGradient,
-                              ),
-                      ),
-                      alignment: Alignment.center,
-                      child: isSelected
-                          ? Icon(
-                              Icons.check_rounded,
-                              size: 19,
-                              color: pal.onAccent,
-                            )
-                          : Text(
-                              initials,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 150),
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: isSelected ? pal.accent : null,
+                            gradient: isSelected
+                                ? null
+                                : LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: avatarGradient,
+                                  ),
+                          ),
+                          alignment: Alignment.center,
+                          child: isSelected
+                              ? Icon(
+                                  Icons.check_rounded,
+                                  size: 18,
+                                  color: pal.onAccent,
+                                )
+                              : Text(
+                                  initials,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                        ),
+                        if (!isSelected && unread)
+                          Positioned(
+                            left: -2,
+                            top: -2,
+                            child: Container(
+                              width: 9,
+                              height: 9,
+                              decoration: BoxDecoration(
+                                color: pal.accent,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: pal.cardBg,
+                                  width: 1.6,
+                                ),
                               ),
                             ),
+                          ),
+                      ],
                     ),
-                    if (!isSelected && unread)
-                      Positioned(
-                        left: -2,
-                        top: -2,
+                    if (accountColor != null) ...[
+                      const SizedBox(height: 4),
+                      Tooltip(
+                        message: accountTooltip ?? '',
                         child: Container(
-                          width: 10,
-                          height: 10,
+                          key: Key('email_account_badge_${message.id}'),
+                          width: 18,
+                          height: 18,
+                          padding: const EdgeInsets.symmetric(horizontal: 1.5),
                           decoration: BoxDecoration(
-                            color: pal.accent,
+                            color: accountColor,
                             shape: BoxShape.circle,
                             border: Border.all(
                               color: pal.cardBg,
-                              width: 1.8,
+                              width: 1.2,
+                            ),
+                          ),
+                          alignment: Alignment.center,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              accountInitials ?? '',
+                              maxLines: 1,
+                              softWrap: false,
+                              style: TextStyle(
+                                color: accountBadgeForeground(accountColor!),
+                                fontSize: 7.5,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -0.2,
+                              ),
                             ),
                           ),
                         ),
                       ),
+                    ],
                   ],
                 ),
               ),
             ),
 
-            // Message content
+            // Message content (compact 3-row layout without trailing badge row)
             Expanded(
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
@@ -740,7 +785,7 @@ class MobileEmailCard extends StatelessWidget {
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 4),
                       GestureDetector(
                         onTap: onToggleStar,
                         behavior: HitTestBehavior.opaque,
@@ -750,7 +795,7 @@ class MobileEmailCard extends StatelessWidget {
                             message.isStarred
                                 ? Icons.star_rounded
                                 : Icons.star_outline_rounded,
-                            size: 17,
+                            size: 16.5,
                             color: message.isStarred
                                 ? pal.amber
                                 : pal.textMuted.withValues(alpha: 0.65),
@@ -759,172 +804,144 @@ class MobileEmailCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    message.subject,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: unread ? pal.textPrimary : pal.textBody,
-                      fontSize: 12.5,
-                      fontWeight: unread ? FontWeight.w600 : FontWeight.w400,
-                    ),
+                  const SizedBox(height: 1.5),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          message.subject,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: unread ? pal.textPrimary : pal.textBody,
+                            fontSize: 12.5,
+                            fontWeight:
+                                unread ? FontWeight.w600 : FontWeight.w400,
+                          ),
+                        ),
+                      ),
+                      if (hasFiles) ...[
+                        const SizedBox(width: 6),
+                        Tooltip(
+                          message: message.attachments.first.filename,
+                          child: Container(
+                            key: Key('email_attachment_badge_${message.id}'),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 1.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: pal.chipBg,
+                              borderRadius: BorderRadius.circular(5),
+                            ),
+                            child: Text(
+                              message.attachments.length > 1
+                                  ? '📎 ${message.attachments.length}'
+                                  : '📎',
+                              maxLines: 1,
+                              softWrap: false,
+                              style: TextStyle(
+                                color: pal.textBody,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
-                  const SizedBox(height: 3),
+                  const SizedBox(height: 2),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        child: Text(
+                          message.aiAnalysis?.tldr ?? message.snippet,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: pal.textMeta,
+                            fontSize: 11.5,
+                            height: 1.25,
+                          ),
+                        ),
+                      ),
+                      if (hasInlineLabels) ...[
+                        const SizedBox(width: 6),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
-                              message.aiAnalysis?.tldr ?? message.snippet,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: pal.textMeta,
-                                fontSize: 11.5,
-                                height: 1.32,
-                              ),
-                            ),
-                            if (labelText != null ||
-                                serverLabelNames.isNotEmpty ||
-                                hasFiles) ...[
-                              const SizedBox(height: 7),
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 4,
-                                children: [
-                                  for (final srvLbl in serverLabelNames.take(2))
-                                    Container(
-                                      constraints:
-                                          const BoxConstraints(maxWidth: 140),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 7,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: pal.accent.withValues(
-                                          alpha: pal.isDark ? 0.16 : 0.10,
-                                        ),
-                                        borderRadius: BorderRadius.circular(5),
-                                        border: Border.all(
-                                          color: pal.accent.withValues(
-                                            alpha: 0.34,
-                                          ),
-                                          width: 0.8,
-                                        ),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            Icons.label_outline_rounded,
-                                            size: 11,
-                                            color: pal.accent,
-                                          ),
-                                          const SizedBox(width: 3),
-                                          Flexible(
-                                            child: Text(
-                                              srvLbl,
-                                              maxLines: 1,
-                                              softWrap: false,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                color: pal.textTitle,
-                                                fontSize: 10,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
+                            if (serverLabelNames.isNotEmpty) ...[
+                              Container(
+                                constraints:
+                                    const BoxConstraints(maxWidth: 88),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 5,
+                                  vertical: 1.5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: pal.accent.withValues(
+                                    alpha: pal.isDark ? 0.16 : 0.10,
+                                  ),
+                                  borderRadius: BorderRadius.circular(5),
+                                  border: Border.all(
+                                    color: pal.accent.withValues(
+                                      alpha: 0.34,
                                     ),
-                                  if (labelText != null && labelColor != null)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 7,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color:
-                                            labelColor!.withValues(alpha: 0.14),
-                                        borderRadius: BorderRadius.circular(5),
-                                      ),
+                                    width: 0.8,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.label_outline_rounded,
+                                      size: 10,
+                                      color: pal.accent,
+                                    ),
+                                    const SizedBox(width: 3),
+                                    Flexible(
                                       child: Text(
-                                        labelText!,
+                                        serverLabelNames.first,
                                         maxLines: 1,
                                         softWrap: false,
+                                        overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
-                                          color: labelColor,
-                                          fontSize: 10,
+                                          color: pal.textTitle,
+                                          fontSize: 9.5,
                                           fontWeight: FontWeight.w600,
                                         ),
                                       ),
                                     ),
-                                  if (hasFiles)
-                                    Container(
-                                      constraints:
-                                          const BoxConstraints(maxWidth: 185),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 7,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: pal.chipBg,
-                                        borderRadius: BorderRadius.circular(5),
-                                      ),
-                                      child: Text(
-                                        '📎 ${message.attachments.first.filename}${message.attachments.length > 1 ? ' +${message.attachments.length - 1}' : ''}',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: pal.textBody,
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      if (accountColor != null) ...[
-                        const SizedBox(width: 8),
-                        Tooltip(
-                          message: accountTooltip ?? '',
-                          child: Container(
-                            key: Key('email_account_badge_${message.id}'),
-                            width: 19,
-                            height: 19,
-                            padding: const EdgeInsets.symmetric(horizontal: 1.5),
-                            decoration: BoxDecoration(
-                              color: accountColor,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: pal.cardBg,
-                                width: 1.2,
-                              ),
-                            ),
-                            alignment: Alignment.center,
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                accountInitials ?? '',
-                                maxLines: 1,
-                                softWrap: false,
-                                style: TextStyle(
-                                  color: accountBadgeForeground(accountColor!),
-                                  fontSize: 7.5,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: -0.2,
+                                  ],
                                 ),
                               ),
-                            ),
-                          ),
+                              if (labelText != null && labelColor != null)
+                                const SizedBox(width: 4),
+                            ],
+                            if (labelText != null && labelColor != null)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 1.5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: labelColor!.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                                child: Text(
+                                  labelText!,
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: TextStyle(
+                                    color: labelColor,
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       ],
                     ],
@@ -939,13 +956,13 @@ class MobileEmailCard extends StatelessWidget {
 
     if (selectionModeActive) {
       return Padding(
-        padding: const EdgeInsets.only(bottom: 7),
+        padding: const EdgeInsets.only(bottom: 5),
         child: cardContent,
       );
     }
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 7),
+      padding: const EdgeInsets.only(bottom: 5),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
         child: Dismissible(

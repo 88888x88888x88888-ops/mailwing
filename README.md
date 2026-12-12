@@ -13,7 +13,7 @@
 | :---: | :---: |
 | <img src="assets/screenshot-main-ru.png" alt="MailWing — Windows Desktop (RU)" width="560" /> | <img src="assets/screenshot-android-ru.png" alt="MailWing — Android (RU)" width="220" /> |
 
-### Основные возможности (v2.2.22)
+### Основные возможности (v2.2.23)
 
 1. **Единый ящик (Unified Inbox) + реальный IMAP/SMTP и OAuth2 (XOAUTH2):**
    - Подключение ящиков **Gmail**, **Яндекс Почта**, **Mail.ru / VK Почта**, **Outlook / Microsoft 365**, **iCloud**, **Rambler** и любых корпоративных IMAP/SMTP серверов.
@@ -67,7 +67,7 @@ flutter build apk --release
 
 **MailWing** is a cross-platform (**Windows Desktop + Android**) email client bringing together the best features from other email clients, built with **Flutter** in the **Frosted Translucent Glass** aesthetic, featuring a Unified Inbox, real **IMAP/SMTP + OAuth2 (XOAUTH2)**, a **100% offline on-device AI Assistant (`llama.cpp` GGUF)**, and completely free unrestricted access to every feature.
 
-### Key Features (v2.2.22)
+### Key Features (v2.2.23)
 
 - **Unified Inbox + Real IMAP/SMTP & OAuth2 (XOAUTH2):** Unlimited folder sync for Gmail, Yandex Mail, Mail.ru, Outlook / Microsoft 365, iCloud, Rambler, and custom IMAP/SMTP servers, including **auto-loaded server IMAP labels/folders** (`MAIL LABELS` section with exact total & unread counters, vertically aligned account circles, expand/collapse after 8 labels, and lazy-loading without Inbox duplicates), exact folder badge counts (no `99+` cap), full-mailbox **Download all mail** across all 6 system folders and all server labels without a 200-batch limit (plus per-account background load isolation, retry logic, and `+100` / Stop controls), **Safe Mailbox Cleanup** wizard shielding personal correspondence, one-click **Restore to Inbox** from Trash/Spam with Undo, and context-aware **Sync** + improved mobile post-import sync & OAuth2 diagnostics. Full browser-based OAuth2 PKCE + XOAUTH2 with automatic token refresh, guided App Password flow with 1-click provider security links and automatic whitespace stripping, native credential encryption (**Windows DPAPI** + **Android Keystore AES-256-GCM**), and **encrypted cross-device `.mwbackup` export/import** (PBKDF2-HMAC-SHA256 + Encrypt-then-MAC) to transfer mailboxes, circle badges, trusted senders, and AI/UI settings seamlessly between Windows and Android.
 - **100% Offline On-Device AI Assistant (`fllama_cpp` / `llama.cpp`):** Run **Gemma 3 1B Q4_K_M** (769 MB) or **Qwen 3 1.7B Q4_K_M** (1.03 GB) completely locally on Windows & Android with resumable downloads and SHA-256 verification — plus instant zero-download NLP fallback and optional Ollama / OpenAI / Gemini / OpenRouter / DeepSeek support. Summarizes emails, extracts action items, smart-triages your inbox (`Priority`, `Action`, `Finance`, `Updates`, `Newsletters`), drafts replies in 4 tones, and polishes/shortens/translates drafts.

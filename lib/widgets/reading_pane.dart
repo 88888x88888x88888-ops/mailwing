@@ -133,6 +133,7 @@ class _ReadingPaneState extends State<ReadingPane>
   DateTime? _lastTopBarToggleAt;
   double _scrollDeltaAccum = 0.0;
   double _webViewScrollX = 0;
+  double _touchStartScrollX = 0;
   double _lastBodyScrollY = 0;
   final Set<int> _activeTouchPointers = {};
   int? _primaryTouchPointer;
@@ -185,6 +186,7 @@ class _ReadingPaneState extends State<ReadingPane>
       _topBarAnim.value = 0.0;
       _scrollDeltaAccum = 0.0;
       _webViewScrollX = 0;
+      _touchStartScrollX = 0;
       _lastBodyScrollY = 0;
       _scheduleIdleAutoSummarize();
     } else if ((!oldWidget.hasActiveLlm && widget.hasActiveLlm) ||
@@ -254,6 +256,7 @@ class _ReadingPaneState extends State<ReadingPane>
 
   bool _isTouchPointer(PointerEvent event) =>
       event.kind == PointerDeviceKind.touch ||
+      event.kind == PointerDeviceKind.stylus ||
       event.kind == PointerDeviceKind.unknown;
 
   void _onTouchPointerDown(PointerDownEvent event) {
@@ -269,6 +272,7 @@ class _ReadingPaneState extends State<ReadingPane>
       _primaryTouchPointer = event.pointer;
       _touchStartPos = event.position;
       _touchStartTime = DateTime.now();
+      _touchStartScrollX = _webViewScrollX;
     }
   }
 
@@ -302,16 +306,17 @@ class _ReadingPaneState extends State<ReadingPane>
           .inMilliseconds
           .clamp(1, 10000);
       final velocityX = dx.abs() * 1000 / elapsedMs;
-      final isHorizontalSwipe = dx.abs() >= 68 &&
-          dx.abs() > dy.abs() * 1.55 &&
-          (velocityX >= 260 || dx.abs() >= 110);
+      final isHorizontalSwipe = dx.abs() >= 54 &&
+          dx.abs() > dy.abs() * 1.35 &&
+          (velocityX >= 180 || dx.abs() >= 84);
 
       if (isHorizontalSwipe) {
         if (dx < 0 && widget.onNextMobile != null) {
           unawaited(HapticFeedback.selectionClick());
           widget.onNextMobile!();
         } else if (dx > 0 &&
-            _webViewScrollX <= 12 &&
+            _touchStartScrollX <= 16 &&
+            _webViewScrollX <= 16 &&
             widget.onPrevMobile != null) {
           unawaited(HapticFeedback.selectionClick());
           widget.onPrevMobile!();
@@ -325,6 +330,7 @@ class _ReadingPaneState extends State<ReadingPane>
       _primaryTouchPointer = null;
       _touchStartPos = null;
       _touchStartTime = null;
+      _touchStartScrollX = 0;
     }
   }
 
@@ -336,6 +342,7 @@ class _ReadingPaneState extends State<ReadingPane>
       _primaryTouchPointer = null;
       _touchStartPos = null;
       _touchStartTime = null;
+      _touchStartScrollX = 0;
     }
   }
 

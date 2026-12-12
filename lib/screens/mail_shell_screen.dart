@@ -48,6 +48,7 @@ class _MailShellScreenState extends ConsumerState<MailShellScreen> {
   bool _sidebarCollapsed = false;
   bool _accountMenuOpen = false;
   bool _mobileReadingOpen = false;
+  List<String> _mobileReadingQueueIds = const [];
   bool _mobileSearchOpen = false;
   bool _mobileTipDismissed = false;
   bool _sortingBusy = false;
@@ -300,7 +301,10 @@ class _MailShellScreenState extends ConsumerState<MailShellScreen> {
       _desktopSelectedIds.clear();
       _desktopSelectionAnchorId = msg.id;
       _pinnedInUnreadId = wasUnread ? msg.id : null;
-      if (!isWide) _mobileReadingOpen = true;
+      if (!isWide) {
+        _mobileReadingOpen = true;
+        _mobileReadingQueueIds = const [];
+      }
     });
     if (wasUnread) {
       notifier.markRead(msg.id, true);
@@ -628,6 +632,7 @@ class _MailShellScreenState extends ConsumerState<MailShellScreen> {
     if (_mobileReadingOpen) {
       setState(() {
         _mobileReadingOpen = false;
+        _mobileReadingQueueIds = const [];
         _pinnedInUnreadId = null;
       });
       return;
@@ -719,8 +724,11 @@ class _MailShellScreenState extends ConsumerState<MailShellScreen> {
       if (_pinnedInUnreadId == message.id) {
         _pinnedInUnreadId = null;
       }
+      _mobileReadingQueueIds =
+          _mobileReadingQueueIds.where((id) => id != message.id).toList();
       if (nextSelectionId == null) {
         _mobileReadingOpen = false;
+        _mobileReadingQueueIds = const [];
       }
     });
 
@@ -1017,6 +1025,7 @@ class _MailShellScreenState extends ConsumerState<MailShellScreen> {
             if (staleCustom) _selectedCustomFolder = null;
             _selectedMessageId = null;
             _mobileReadingOpen = false;
+            _mobileReadingQueueIds = const [];
           });
         }
       },
@@ -3325,6 +3334,7 @@ class _MailShellScreenState extends ConsumerState<MailShellScreen> {
             _selectedMessageId = null;
             _pinnedInUnreadId = null;
             _mobileReadingOpen = false;
+            _mobileReadingQueueIds = const [];
           });
         }
       },
@@ -3336,6 +3346,7 @@ class _MailShellScreenState extends ConsumerState<MailShellScreen> {
             _selectedMessageId = null;
             _pinnedInUnreadId = null;
             _mobileReadingOpen = false;
+            _mobileReadingQueueIds = const [];
           });
           final messenger = ScaffoldMessenger.maybeOf(context);
           if (messenger != null) {
@@ -3367,6 +3378,7 @@ class _MailShellScreenState extends ConsumerState<MailShellScreen> {
             _selectedMessageId = null;
             _pinnedInUnreadId = null;
             _mobileReadingOpen = false;
+            _mobileReadingQueueIds = const [];
           });
           final messenger = ScaffoldMessenger.maybeOf(context);
           if (messenger != null) {
@@ -3410,6 +3422,7 @@ class _MailShellScreenState extends ConsumerState<MailShellScreen> {
             _selectedMessageId = null;
             _pinnedInUnreadId = null;
             _mobileReadingOpen = false;
+            _mobileReadingQueueIds = const [];
           });
         }
       },
@@ -3485,6 +3498,7 @@ class _MailShellScreenState extends ConsumerState<MailShellScreen> {
       onOpenAiSettings: () => setState(() {
         _section = _ShellSection.settings;
         _mobileReadingOpen = false;
+        _mobileReadingQueueIds = const [];
       }),
       onRefetchFromServer:
           (message == null || !_canRefetchFromServer(message, store))
@@ -3514,15 +3528,23 @@ class _MailShellScreenState extends ConsumerState<MailShellScreen> {
   void _openMobileMessage(
     MailMessage msg,
     MailStoreNotifier notifier,
-    MailStoreState store,
-  ) {
+    MailStoreState store, {
+    List<String>? queueIds,
+    bool preserveQueue = false,
+  }) {
     final wasUnread = !msg.isRead;
+    final shouldPinUnread = wasUnread &&
+        (store.settings.mailSortMode == MailSortMode.unreadFirst ||
+            _quickFilter == _QuickFilter.unread);
     setState(() {
       _selectedMessageId = msg.id;
       _mobileReadingOpen = true;
+      if (!preserveQueue) {
+        _mobileReadingQueueIds =
+            queueIds == null ? const [] : List<String>.unmodifiable(queueIds);
+      }
       _mobileSelectedIds.clear();
-      if (store.settings.mailSortMode == MailSortMode.unreadFirst &&
-          wasUnread) {
+      if (shouldPinUnread) {
         _pinnedInUnreadId = msg.id;
       } else if (_pinnedInUnreadId != msg.id) {
         _pinnedInUnreadId = null;
@@ -3532,6 +3554,50 @@ class _MailShellScreenState extends ConsumerState<MailShellScreen> {
       notifier.markRead(msg.id, true);
     }
     _maybeAutoRefetchAttachments(msg, store, notifier);
+  }
+
+  /// Resolves the ordered message list for mobile prev/next swipe navigation.
+  /// Prefers the exact feed order snapshotted when opening the first email,
+  /// so marking emails read while swiping never reshuffles the feed.
+  List<MailMessage> _resolveMobileReadingQueue(
+    MailStoreState store,
+    List<MailMessage> filtered,
+    MailMessage activeMessage,
+  ) {
+    if (_mobileReadingQueueIds.isNotEmpty) {
+      final byId = <String, MailMessage>{
+        for (final m in store.messages) m.id: m,
+      };
+      final snap = <MailMessage>[];
+      for (final id in _mobileReadingQueueIds) {
+        final msg = byId[id];
+        if (msg == null) continue;
+        if (activeMessage.folder != MailFolder.trash &&
+            msg.folder == MailFolder.trash) {
+          continue;
+        }
+        snap.add(msg);
+      }
+      if (snap.any((m) => m.id == activeMessage.id)) {
+        return snap;
+      }
+    }
+    if (filtered.any((m) => m.id == activeMessage.id)) {
+      return filtered;
+    }
+    final scopeAccId = _effectiveAccountId(store);
+    final sameScope = store.messages.where((m) {
+      if (scopeAccId != null && m.accountId != scopeAccId) return false;
+      return m.folder == activeMessage.folder;
+    }).toList();
+    if (!sameScope.any((m) => m.id == activeMessage.id)) {
+      sameScope.add(activeMessage);
+    }
+    return sortMailMessages(
+      sameScope,
+      store.settings.mailSortMode,
+      pinnedInUnreadId: _pinnedInUnreadId,
+    );
   }
 
   Widget _buildMobileSubPageHeader({
@@ -3634,6 +3700,7 @@ class _MailShellScreenState extends ConsumerState<MailShellScreen> {
                 _selectedMessageId = id;
                 _section = _ShellSection.mail;
                 _mobileReadingOpen = true;
+                _mobileReadingQueueIds = const [];
               }),
             ),
           ),
@@ -3658,6 +3725,7 @@ class _MailShellScreenState extends ConsumerState<MailShellScreen> {
                 _selectedMessageId = id;
                 _section = _ShellSection.mail;
                 _mobileReadingOpen = true;
+                _mobileReadingQueueIds = const [];
               }),
             ),
           ),
@@ -3685,25 +3753,37 @@ class _MailShellScreenState extends ConsumerState<MailShellScreen> {
 
     // Screen 2: Full-Screen Mobile Reading View (matches mailwing_mobile.html)
     if (_mobileReadingOpen && activeMessage != null) {
-      final idx = filtered.indexWhere((m) => m.id == activeMessage.id);
+      final readingQueue =
+          _resolveMobileReadingQueue(store, filtered, activeMessage);
+      final idx = readingQueue.indexWhere((m) => m.id == activeMessage.id);
       final posLabel = idx >= 0
           ? (isRu
-              ? '${idx + 1} из ${filtered.length}'
-              : '${idx + 1} of ${filtered.length}')
+              ? '${idx + 1} из ${readingQueue.length}'
+              : '${idx + 1} of ${readingQueue.length}')
           : null;
       return _buildReadingPaneWidget(
         store: store,
         notifier: notifier,
         isRu: isRu,
-        filtered: filtered,
+        filtered: readingQueue,
         message: activeMessage,
         account: activeMsgAccount,
         mobilePositionLabel: posLabel,
         onPrevMobile: idx > 0
-            ? () => _openMobileMessage(filtered[idx - 1], notifier, store)
+            ? () => _openMobileMessage(
+                  readingQueue[idx - 1],
+                  notifier,
+                  store,
+                  preserveQueue: true,
+                )
             : null,
-        onNextMobile: (idx >= 0 && idx < filtered.length - 1)
-            ? () => _openMobileMessage(filtered[idx + 1], notifier, store)
+        onNextMobile: (idx >= 0 && idx < readingQueue.length - 1)
+            ? () => _openMobileMessage(
+                  readingQueue[idx + 1],
+                  notifier,
+                  store,
+                  preserveQueue: true,
+                )
             : null,
         onMoveToFolder: (target) {
           final prev = activeMessage.folder;
@@ -3714,6 +3794,7 @@ class _MailShellScreenState extends ConsumerState<MailShellScreen> {
           }
           setState(() {
             _mobileReadingOpen = false;
+            _mobileReadingQueueIds = const [];
             _selectedMessageId = null;
             _pinnedInUnreadId = null;
           });
@@ -3740,6 +3821,7 @@ class _MailShellScreenState extends ConsumerState<MailShellScreen> {
         },
         onBackMobile: () => setState(() {
           _mobileReadingOpen = false;
+          _mobileReadingQueueIds = const [];
           _pinnedInUnreadId = null;
         }),
       );
@@ -4377,7 +4459,14 @@ class _MailShellScreenState extends ConsumerState<MailShellScreen> {
                               }
                             });
                           } else {
-                            _openMobileMessage(msg, notifier, store);
+                            _openMobileMessage(
+                              msg,
+                              notifier,
+                              store,
+                              queueIds: filtered
+                                  .map((m) => m.id)
+                                  .toList(growable: false),
+                            );
                           }
                         },
                         onToggleSelect: () => setState(() {
@@ -4566,6 +4655,7 @@ class _MailShellScreenState extends ConsumerState<MailShellScreen> {
       _selectedMessageId = null;
       _pinnedInUnreadId = null;
       _mobileReadingOpen = false;
+      _mobileReadingQueueIds = const [];
     });
     await notifier.emptyFolder(folder, accountId: _selectedAccountId);
   }

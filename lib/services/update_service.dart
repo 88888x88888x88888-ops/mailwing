@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 
-const String kAppVersion = '2.2.22';
+const String kAppVersion = '2.2.23';
 const String kGithubRepo = '88888x88888x88888-ops/mailwing';
 const String kAppsCatalogRepo = 'https://github.com/88888x88888x88888-ops/apps-catalog';
 const String kAppsCatalogWeb = 'https://88888x88888x88888-ops.github.io/apps-catalog/';
