@@ -1,0 +1,36 @@
+name: mailwing
+description: "MailWing — Cross-platform Frosted Glass email client (Windows + Android) with Unified Inbox, real IMAP/SMTP, OAuth2, and built-in AI Assistant."
+publish_to: 'none'
+version: 2.2.22+35
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^2.6.1
+  enough_mail: ^3.0.0
+  dio: ^5.7.0
+  flutter_widget_from_html_core: ^0.17.4
+  webview_flutter: ^4.14.1
+  webview_flutter_android: ^4.14.1
+  html: ^0.15.6
+  crypto: ^3.0.6
+  path: ^1.9.0
+  uuid: ^4.5.1
+  cupertino_icons: ^1.0.8
+  fllama_cpp:
+    git:
+      url: https://github.com/Telosnex/fllama.git
+      ref: f37e6cb883d83ee2cbe5cabd9dcb7a7c445817f9
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/app_icon.png

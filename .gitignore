@@ -1,0 +1,34 @@
+# Flutter / Dart build & tool artifacts
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+/build/
+/dist/
+*.log
+*.iml
+.idea/
+/android/local.properties
+/android/.gradle/
+/android/gradlew
+/android/gradlew.bat
+/windows/flutter/ephemeral/
+
+# Local secrets & user runtime files
+.env
+.env.local
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.zip
+*.apk
+*.exe
+*.pdb
+config.json
+config.json.bak
+mailwing_store.json
+mailwing_store.json.bak

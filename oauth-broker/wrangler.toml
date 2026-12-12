@@ -1,0 +1,6 @@
+name = "mailwing-oauth-broker"
+main = "worker.js"
+compatibility_date = "2026-12-08"
+
+[observability]
+enabled = false
